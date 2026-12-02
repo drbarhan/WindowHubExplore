@@ -53,6 +53,32 @@ jobs:
           if ($existing) { throw "Tag $tag already exists; refusing to overwrite" }
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
+      - name: Check release filename compatibility
+        run: |
+          $smoke = Join-Path $env:RUNNER_TEMP 'windowhub-release-filename-smoke'
+          dotnet new console -f net10.0 -o $smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item src/WindowHub/ExploreReleaseInfo.cs $smoke
+          @'
+          using WindowHub;
+          using System.Text.Json;
+          static void Check(string name, bool expected, string state = "uploaded", int size = 100)
+          {
+              var json = JsonSerializer.Serialize(new { draft = false, prerelease = false, tag_name = "v1.0.0", assets = new[] { new { name, state, size } } });
+              if ((ExploreReleaseInfo.ParseLatest(json) == new Version(1,0,0)) != expected) throw new Exception(name);
+          }
+          Check("WindowHubExplore-v1.0.0-x64.zip", true);
+          Check("WindowHubExplore-v1.0.0-x64.exe", true);
+          Check("WindowHubExplore.exe", true);
+          Check("WindowHub-Explore-v1.0.0-win-x64-single-exe.zip", true);
+          Check("WindowHubExplore-v1.0.1-x64.zip", false);
+          Check("WindowHubExplore-v1.0.0-arm64.exe", false);
+          Check("WindowHubExplore-v1.0.0-x64.zip", false, "new");
+          Check("WindowHubExplore-v1.0.0-x64.exe", false, "uploaded", 0);
+          Console.WriteLine("Release filename compatibility: PASS");
+          '@ | Set-Content (Join-Path $smoke 'Program.cs') -Encoding utf8
+          dotnet run --project $smoke -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build public source as self-contained Windows x64 EXE
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -62,9 +88,11 @@ jobs:
           $exe = Get-Item publish/WindowHubExplore.exe -ErrorAction Stop
           if ($exe.Length -lt 20000000 -or !$exe.VersionInfo.FileVersion.StartsWith("$env:VERSION.")) { throw 'Invalid executable size or version' }
           New-Item -ItemType Directory -Path release-assets -ErrorAction Stop | Out-Null
-          Copy-Item $exe.FullName release-assets/WindowHubExplore.exe
-          $zip = "release-assets/WindowHub-Explore-v$env:VERSION-win-x64-single-exe.zip"
-          Compress-Archive -LiteralPath release-assets/WindowHubExplore.exe -DestinationPath $zip -CompressionLevel Optimal
+          $base = "WindowHubExplore-v$env:VERSION-x64"
+          $direct = "release-assets/$base.exe"
+          Copy-Item $exe.FullName $direct
+          $zip = "release-assets/$base.zip"
+          Compress-Archive -LiteralPath $exe.FullName -DestinationPath $zip -CompressionLevel Optimal
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip).Path)
           try {
@@ -72,21 +100,25 @@ jobs:
             $stream = $archive.Entries[0].Open()
             try { $inside = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) } finally { $stream.Dispose() }
           } finally { $archive.Dispose() }
-          $exeHash = (Get-FileHash release-assets/WindowHubExplore.exe -Algorithm SHA256).Hash
+          $exeHash = (Get-FileHash $direct -Algorithm SHA256).Hash
           if ($inside -ne $exeHash) { throw 'ZIP executable mismatch' }
           $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash
-          $signature = (Get-AuthenticodeSignature release-assets/WindowHubExplore.exe).Status
+          $signature = (Get-AuthenticodeSignature $direct).Status
           if ($signature -ne 'NotSigned') { throw 'Unexpected signature status; update publication policy before signing' }
           @"
           ## WindowHub Explore v$env:VERSION
 
           Windows 11 x64 · Free and open source · MPL-2.0
 
-          **English:** Download WindowHubExplore.exe directly, or extract the ZIP and run the executable. The executable is unsigned; Windows SmartScreen may display a warning or block execution.
+          ### Downloads
+          1. [$base.zip](https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION/$base.zip) — Recommended ZIP / Önerilen ZIP / Priporočeni ZIP
+          2. [$base.exe](https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION/$base.exe) — Standalone EXE
 
-          **Türkçe:** WindowHubExplore.exe dosyasını doğrudan indirin veya ZIP dosyasını açarak çalıştırın. EXE dijital olarak imzalanmamıştır; Windows SmartScreen uyarı gösterebilir veya çalıştırmayı engelleyebilir.
+          **English:** Extract the ZIP and run WindowHubExplore.exe, or run the standalone EXE directly. The executable is unsigned; Windows SmartScreen may display a warning or block execution.
 
-          **Slovenščina:** Prenesite WindowHubExplore.exe neposredno ali razširite ZIP in zaženite program. Izvršljiva datoteka ni digitalno podpisana; Windows SmartScreen lahko prikaže opozorilo ali prepreči zagon.
+          **Türkçe:** ZIP dosyasını açıp WindowHubExplore.exe uygulamasını çalıştırın veya bağımsız EXE dosyasını doğrudan kullanın. EXE dijital olarak imzalanmamıştır; Windows SmartScreen uyarı gösterebilir veya çalıştırmayı engelleyebilir.
+
+          **Slovenščina:** Razširite ZIP in zaženite WindowHubExplore.exe ali neposredno uporabite samostojno datoteko EXE. Izvršljiva datoteka ni digitalno podpisana; Windows SmartScreen lahko prikaže opozorilo ali prepreči zagon.
 
           Built from this public source commit: $env:GITHUB_SHA
 
@@ -104,14 +136,20 @@ jobs:
         run: |
           $main = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha'
           if ($LASTEXITCODE -ne 0 -or $main -ne $env:GITHUB_SHA) { throw 'Public main changed during build; refusing publication' }
-          $zip = "release-assets/WindowHub-Explore-v$env:VERSION-win-x64-single-exe.zip"
-          gh release create $env:TAG release-assets/WindowHubExplore.exe $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "WindowHub Explore $env:TAG" --notes-file release-notes.md --latest
+          $base = "WindowHubExplore-v$env:VERSION-x64"
+          $zip = "release-assets/$base.zip"
+          $direct = "release-assets/$base.exe"
+          gh release create $env:TAG $zip $direct --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "WindowHub Explore $env:TAG" --notes-file release-notes.md --draft
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $release = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json tagName,isDraft,isPrerelease,assets,url | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0 -or $release.tagName -cne $env:TAG -or $release.isDraft -or $release.isPrerelease) { throw 'Release verification failed' }
-          $expected = @('WindowHubExplore.exe', (Split-Path $zip -Leaf))
+          if ($LASTEXITCODE -ne 0 -or $release.tagName -cne $env:TAG -or !$release.isDraft -or $release.isPrerelease) { throw 'Draft release verification failed' }
+          $expected = @((Split-Path $zip -Leaf), (Split-Path $direct -Leaf))
           foreach ($name in $expected) {
             $asset = @($release.assets | Where-Object { $_.name -ceq $name -and $_.size -gt 0 })
             if ($asset.Count -ne 1) { throw "Missing or invalid asset: $name" }
           }
-          Write-Host "Published $($release.url)"
+          gh release edit $env:TAG --repo $env:GITHUB_REPOSITORY --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $published = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json tagName,isDraft,isPrerelease,assets,url | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $published.isDraft -or $published.isPrerelease -or $published.tagName -cne $env:TAG) { throw 'Publication verification failed' }
+          Write-Host "Published $($published.url)"

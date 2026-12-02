@@ -71,6 +71,7 @@ internal static class ExploreReleaseInfo
             // Do not advertise a release without a completed distributable EXE
             // or the explicitly named single-EXE ZIP.
             var zip = "WindowHub-Explore-v" + version.ToString(3) + "-win-x64-single-exe.zip";
+            var assetPrefix = "WindowHubExplore-v" + version.ToString(3) + "-x64";
             foreach (var asset in assets.EnumerateArray())
             {
                 if (asset.ValueKind != JsonValueKind.Object ||
@@ -80,7 +81,9 @@ internal static class ExploreReleaseInfo
                     !asset.TryGetProperty("size", out var size) || size.ValueKind != JsonValueKind.Number ||
                     !size.TryGetInt64(out var length) || length <= 0) continue;
                 if (string.Equals(name.GetString(), "WindowHubExplore.exe", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(name.GetString(), zip, StringComparison.OrdinalIgnoreCase))
+                    string.Equals(name.GetString(), zip, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(name.GetString(), assetPrefix + ".zip", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(name.GetString(), assetPrefix + ".exe", StringComparison.OrdinalIgnoreCase))
                     return version;
             }
         }
