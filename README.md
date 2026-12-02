@@ -8,20 +8,6 @@ Windows 11 x64 · Free & Open Source · MPL-2.0
 
 [English](#english) · [Türkçe](#türkçe) · [Slovenščina](#slovenščina)
 
-## Screenshots
-
-Screenshots show the earlier v0.1.28 preview. · Görseller önceki v0.1.28 önizleme sürümüne aittir. · Posnetki prikazujejo prejšnjo predogledno različico v0.1.28.
-
-| Explore new topics | Connect with ChatGPT |
-| --- | --- |
-| ![English exploration home screen](screenshots/home-en.webp) | ![ChatGPT connection screen](screenshots/connection-en.webp) |
-| **Interactive research** | **Research in Turkish** |
-| ![English research screen](screenshots/research-en.webp) | ![Turkish research screen](screenshots/research-tr.webp) |
-| **Dark mode · Slovenian** | **Explore in Slovenian** |
-| ![Slovenian research screen in dark mode](screenshots/research-sl-dark.webp) | ![Slovenian exploration home screen](screenshots/home-sl.webp) |
-
----
-
 ## English
 
 WindowHub Explore is a free, open-source Windows application designed to encourage curiosity, exploration and learning, especially among young people.
@@ -126,6 +112,18 @@ Aplikacija uporablja vaš obstoječi paket ChatGPT v okviru veljavnih omejitev u
 [Prenesi najnovejšo različico](https://github.com/drbarhan/WindowHubExplore/releases/latest)
 
 [Obvestilo o zasebnosti](./PRIVACY.sl.md) · [Pogoji uporabe](./TERMS.sl.md)
+
+---
+
+## Screenshots
+
+| Explore new topics | Connect with ChatGPT |
+| --- | --- |
+| ![English exploration home screen](screenshots/home-en.webp) | ![ChatGPT connection screen](screenshots/connection-en.webp) |
+| **Interactive research** | **Research in Turkish** |
+| ![English research screen](screenshots/research-en.webp) | ![Turkish research screen](screenshots/research-tr.webp) |
+| **Dark mode · Slovenian** | **Explore in Slovenian** |
+| ![Slovenian research screen in dark mode](screenshots/research-sl-dark.webp) | ![Slovenian exploration home screen](screenshots/home-sl.webp) |
 
 ---
 
