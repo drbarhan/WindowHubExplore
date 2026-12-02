@@ -92,7 +92,7 @@ jobs:
           if ($exe.Length -lt 20000000 -or !$exe.VersionInfo.FileVersion.StartsWith("$env:VERSION.")) { throw 'Invalid executable size or version' }
           New-Item -ItemType Directory -Path release-assets -ErrorAction Stop | Out-Null
           $base = "WindowHubExplore-v$env:VERSION-x64"
-          $direct = "release-assets/$base.exe"
+          $direct = "release-assets/WindowHubExplore.exe"
           Copy-Item $exe.FullName $direct
           $zip = "release-assets/$base.zip"
           Compress-Archive -LiteralPath $exe.FullName -DestinationPath $zip -CompressionLevel Optimal
@@ -108,27 +108,124 @@ jobs:
           $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash
           $signature = (Get-AuthenticodeSignature $direct).Status
           if ($signature -ne 'NotSigned') { throw 'Unexpected signature status; update publication policy before signing' }
-          @"
-          ## WindowHub Explore v$env:VERSION
-
-          Windows 11 x64 · Free and open source · MPL-2.0
-
-          ### Downloads
-          1. [$base.zip](https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION/$base.zip) — Recommended ZIP / Önerilen ZIP / Priporočeni ZIP
-          2. [$base.exe](https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION/$base.exe) — Standalone EXE
-
-          **English:** Extract the ZIP and run WindowHubExplore.exe, or run the standalone EXE directly. The executable is unsigned; Windows SmartScreen may display a warning or block execution.
-
-          **Türkçe:** ZIP dosyasını açıp WindowHubExplore.exe uygulamasını çalıştırın veya bağımsız EXE dosyasını doğrudan kullanın. EXE dijital olarak imzalanmamıştır; Windows SmartScreen uyarı gösterebilir veya çalıştırmayı engelleyebilir.
-
-          **Slovenščina:** Razširite ZIP in zaženite WindowHubExplore.exe ali neposredno uporabite samostojno datoteko EXE. Izvršljiva datoteka ni digitalno podpisana; Windows SmartScreen lahko prikaže opozorilo ali prepreči zagon.
-
-          Built from this public source commit: $env:GITHUB_SHA
-
-          ### SHA-256
-          - EXE: $($exeHash.ToLowerInvariant())
-          - ZIP: $($zipHash.ToLowerInvariant())
-          "@ | Set-Content -LiteralPath release-notes.md -Encoding utf8
+          # Preserve the WinUI single-file executable name; only the ZIP is versioned.
+          $culture = [Globalization.CultureInfo]::InvariantCulture
+          $zipMB = ((Get-Item -LiteralPath $zip).Length / 1000000.0).ToString('F1', $culture)
+          $exeMB = ((Get-Item -LiteralPath $direct).Length / 1000000.0).ToString('F1', $culture)
+          $downloadBase = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION"
+          $notes = @'
+          **Explore together, learn together.**
+          
+          Windows 11 x64 · Free & Open Source · MPL-2.0
+          
+          ## Downloads
+          
+          | File | Size | Description |
+          | :--- | ---: | :--- |
+          | 📦 [{{ZIP_NAME}}]({{DOWNLOAD_BASE}}/{{ZIP_NAME}}) | {{ZIP_MB}} MB | Recommended |
+          | 💻 [WindowHubExplore.exe]({{DOWNLOAD_BASE}}/WindowHubExplore.exe) | {{EXE_MB}} MB | Standalone EXE |
+          
+          ---
+          
+          ### English
+          
+          **WindowHub Explore** is a free, open-source Windows application designed to encourage curiosity, exploration and learning, especially among young people.
+          
+          Explore suggested topics, ask your own questions and discover new information using your existing ChatGPT account. Your research history is stored separately on your computer, without accessing your existing ChatGPT conversation history.
+          
+          - No developer telemetry or advertising.
+          - English, Turkish and Slovenian language support.
+          - Light, dark and system themes.
+          - No installation required.
+          
+          **Requirements:** Windows 11 x64, an eligible ChatGPT account and an internet connection. Applicable ChatGPT usage limits, age and account requirements apply.
+          
+          **Getting started:** Download and extract the ZIP archive, then run `WindowHubExplore.exe`, or run the standalone EXE directly. Keep the executable's original filename.
+          
+          **Note:** This release is digitally unsigned. Windows SmartScreen may display a security warning or block execution.
+          
+          [Learn more & view screenshots](https://github.com/drbarhan/WindowHubExplore#english)
+          
+          ---
+          
+          ### Türkçe
+          
+          **Birlikte keşfet, birlikte öğren.**
+          
+          **WindowHub Explore**, özellikle gençlerin merakını, araştırma isteğini ve öğrenme alışkanlıklarını desteklemek için geliştirilmiş ücretsiz, açık kaynaklı bir Windows uygulamasıdır.
+          
+          Mevcut ChatGPT hesabınızla önerilen konuları keşfedin, kendi sorularınızı sorun ve yeni bilgiler edinin. Mevcut ChatGPT sohbet geçmişinize erişilmeden araştırma geçmişiniz bilgisayarınızda ayrı olarak saklanır.
+          
+          - Geliştirici telemetrisi ve reklam içermez.
+          - İngilizce, Türkçe ve Slovence dil desteği.
+          - Açık, koyu ve sistem temaları.
+          - Kurulum gerekmez.
+          
+          **Gereksinimler:** Windows 11 x64, uygun bir ChatGPT hesabı ve internet bağlantısı. ChatGPT'nin geçerli kullanım sınırları, yaş ve hesap koşulları uygulanır.
+          
+          **Başlangıç:** ZIP dosyasını indirip arşivden çıkarın ve `WindowHubExplore.exe` uygulamasını çalıştırın veya bağımsız EXE dosyasını doğrudan kullanın. EXE dosyasının özgün adını değiştirmeyin.
+          
+          **Not:** Bu sürüm dijital olarak imzalanmamıştır. Windows SmartScreen güvenlik uyarısı gösterebilir veya çalıştırmayı engelleyebilir.
+          
+          [Ayrıntılı bilgi ve ekran görüntüleri](https://github.com/drbarhan/WindowHubExplore#türkçe)
+          
+          ---
+          
+          ### Slovenščina
+          
+          **Raziskujmo skupaj, učimo se skupaj.**
+          
+          **WindowHub Explore** je brezplačna, odprtokodna aplikacija za Windows, zasnovana za spodbujanje radovednosti, raziskovanja in učenja, predvsem med mladimi.
+          
+          Z obstoječim računom ChatGPT raziskujte predlagane teme, zastavljajte lastna vprašanja in odkrivajte nove informacije. Zgodovina raziskovanja se ločeno shranjuje na vašem računalniku, brez dostopa do obstoječe zgodovine pogovorov v ChatGPT.
+          
+          - Brez telemetrije razvijalca in oglasov.
+          - Podpora za angleščino, turščino in slovenščino.
+          - Svetla, temna in sistemska tema.
+          - Namestitev ni potrebna.
+          
+          **Zahteve:** Windows 11 x64, ustrezen račun ChatGPT in internetna povezava. Veljajo omejitve uporabe ChatGPT ter ustrezni starostni pogoji in pogoji za uporabo računa.
+          
+          **Začetek uporabe:** Prenesite in razširite arhiv ZIP ter zaženite `WindowHubExplore.exe` ali neposredno zaženite samostojno datoteko EXE. Ohranite izvirno ime izvršljive datoteke.
+          
+          **Opomba:** Ta različica ni digitalno podpisana. Windows SmartScreen lahko prikaže varnostno opozorilo ali prepreči zagon.
+          
+          [Več informacij in posnetki zaslona](https://github.com/drbarhan/WindowHubExplore#slovenščina)
+          
+          ---
+          
+          ### Build & Integrity
+          
+          Built from public source commit:
+          [`{{SHORT_SHA}}`](https://github.com/{{REPO}}/commit/{{SHA}})
+          
+          **SHA-256**
+          
+          - ZIP: `{{ZIP_HASH}}`
+          - EXE: `{{EXE_HASH}}`
+          
+          ---
+          
+          **WindowHub Explore by Barhan**
+          
+          Developed by [Barhan Pekel](https://github.com/drbarhan).
+          
+          An independent application, not affiliated with OpenAI.
+          '@
+          $values = @{
+            '{{ZIP_NAME}}' = (Split-Path $zip -Leaf)
+            '{{DOWNLOAD_BASE}}' = $downloadBase
+            '{{ZIP_MB}}' = $zipMB
+            '{{EXE_MB}}' = $exeMB
+            '{{SHORT_SHA}}' = $env:GITHUB_SHA.Substring(0,7)
+            '{{SHA}}' = $env:GITHUB_SHA
+            '{{REPO}}' = $env:GITHUB_REPOSITORY
+            '{{ZIP_HASH}}' = $zipHash.ToLowerInvariant()
+            '{{EXE_HASH}}' = $exeHash.ToLowerInvariant()
+          }
+          foreach ($key in $values.Keys) { $notes = $notes.Replace($key, [string]$values[$key]) }
+          if ($notes -match '\{\{[A-Z_]+\}\}') { throw 'Unresolved release note placeholder' }
+          $notes | Set-Content -LiteralPath release-notes.md -Encoding utf8
           Write-Host "EXE_SHA256=$exeHash"
           Write-Host "ZIP_SHA256=$zipHash"
       - name: Publish stable release and both download assets
@@ -141,7 +238,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $main -ne $env:GITHUB_SHA) { throw 'Public main changed during build; refusing publication' }
           $base = "WindowHubExplore-v$env:VERSION-x64"
           $zip = "release-assets/$base.zip"
-          $direct = "release-assets/$base.exe"
+          $direct = "release-assets/WindowHubExplore.exe"
           gh release create $env:TAG $zip $direct --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "WindowHub Explore $env:TAG" --notes-file release-notes.md --draft
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $release = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json tagName,isDraft,isPrerelease,assets,url | ConvertFrom-Json
