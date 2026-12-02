@@ -1,0 +1,8 @@
+bin/
+obj/
+preview/
+*.db
+*.db-*
+*.dat
+*.imported-v1
+*.tmp
