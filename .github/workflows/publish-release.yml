@@ -20,7 +20,10 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository == 'drbarhan/WindowHubExplore' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'release: publish v'))
+    if: >-
+      github.repository == 'drbarhan/WindowHubExplore' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'release: publish v'))
     runs-on: windows-2025
     timeout-minutes: 30
     permissions:
